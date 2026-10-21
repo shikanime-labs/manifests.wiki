@@ -1,9 +1,9 @@
-<!-- owner: Automata | zone: technical | purpose: full architecture document (canonical) -->
+<!-- owner: Automata | zone: technical | purpose: canonical full architecture document -->
 
 # Architecture
 
-This page holds the full architecture document (migrated from the repo's
-`docs/architecture.md`, which this page replaces).
+This page holds the full architecture document. It is migrated from the repo's
+`docs/architecture.md`, which this page replaces.
 
 A hand-drawn topology diagram lives alongside this page:
 [`architecture.excalidraw`](architecture.excalidraw).
@@ -15,17 +15,14 @@ Kubernetes clusters. Flux reconciles the manifests into live state; Kustomize
 composes per-cluster variants from shared bases. Nothing in a cluster is
 hand-edited — every change flows through a PR here.
 
-A hand-drawn topology diagram lives alongside this page:
-[`architecture.excalidraw`](./architecture.excalidraw).
+## Serving Model Migration
 
-## Serving model — the migration
-
-The org is moving its primary ingress from **Tailscale Ingress**
-(`ingressClassName: tailscale`) to **Gateway API** (Envoy Gateway + EnvoyProxy),
+The org is moving its primary ingress from **Tailscale Ingress** at
+`ingressClassName: tailscale` to **Gateway API** served by Envoy Gateway + EnvoyProxy,
 with Tailscale demoted to an L4 `LoadBalancerClass` on the Envoy data plane, and
 public certificates issued via Cloudflare DNS-01 by cert-manager, published by
-external-dns. The diagram below shows the *target* shape (and which apps are
-already there).
+external-dns. The diagram below shows the *target* shape and the apps already
+there.
 
 ```mermaid
 flowchart LR
@@ -58,97 +55,97 @@ flowchart LR
   ED -->|"records"| CM
 ```
 
-**Why the change.** Gateway API gives portable, route-level policy (per-route
-auth, traffic, security policies) instead of one Ingress per app; the Envoy
+**Why the change.** Gateway API gives portable route-level policy: per-route
+auth, traffic, and security policies instead of one Ingress per app. The Envoy
 data plane is a single managed proxy per app rather than N Tailscale proxies.
-Tailscale stays as the private L4 transport (mTLS, no public exposure) while
+Tailscale stays as the private L4 transport with mTLS and no public exposure, while
 Cloudflare + external-dns own the public DNS/cert surface.
 
-### Migrated app pattern
+### Migrated App Pattern
 
 A migrated app carries four resources in its `overlays/<cluster>-tailnet/`:
 
 - `gatewayclass.yaml` — `GatewayClass`,
   `controllerName: gateway.envoyproxy.io/gatewayclass-controller`,
   `parametersRef` → the app's `EnvoyProxy` in `shikanime`.
-- `gateway.yaml` — `Gateway` with `gatewayClassName: <app>` and listeners
-  (HTTPS:443 terminating a cert `Secret`; optional TCP/UDP for non-HTTP apps).
+- `gateway.yaml` — `Gateway` with `gatewayClassName: <app>` and listeners:
+  HTTPS:443 terminating a cert `Secret`, plus optional TCP/UDP for non-HTTP apps.
 - `httproute.yaml` — `HTTPRoute`/`GRPCRoute` with `parentRefs` to the Gateway
   and `rules` to the app `Service`.
 - `envoyproxy.yaml` — `EnvoyProxy` whose `envoyService` is a `LoadBalancer`
-  with `loadBalancerClass: tailscale` (Tailscale hostname/tag annotations).
+  with `loadBalancerClass: tailscale` plus the Tailscale hostname/tag annotations.
 
-Verified example: `apps/syncthing/overlays/nishir-tailnet/`
-(`gatewayclass.yaml`, `gateway.yaml`, `envoyproxy.yaml`,
-`patch-httproute.yaml`), cert from `studio-shikanime`.
+Verified example: `apps/syncthing/overlays/nishir-tailnet/` with
+`gatewayclass.yaml`, `gateway.yaml`, `envoyproxy.yaml`, and
+`patch-httproute.yaml`, and the cert from `studio-shikanime`.
 
-### Migration state (current)
+### Current Migration State
 
-Census of `apps/` (authoritative; counted by resource files, not annotations):
+The `apps/` census below is authoritative. It counts resource files, not annotations:
 
 | State | Count | Apps |
 | ----- | ----- | ---- |
-| **Gateway API + Tailscale L4** (target end-state) | 5 | `bazarr`, `copyparty`, `llama-cpp`, `synapse`, `syncthing` |
-| **Legacy Tailscale Ingress** (`ingressClassName: tailscale`) | 24 | `authelia`, `forgejo`, `gitea-mirror`, `hermes-agent`, `honcho`, `immich`, `jellyfin`, `metatube`, `prowlarr`, `qbittorrent`, `seerr`, `vaultwarden`, `servarr/*` (lidarr, radarr, sonarr, whisparr), `mautrix/*` (discord, googlechat, linkedin, meta, signal, slack, twitter, whatsapp) |
-| **Tailscale L4 Service only** (`loadBalancerClass: tailscale`) | 1 | `automata` (plus `qbittorrent` exposes a tracker LB) |
-| **No public serving** (internal / DB / cache) | 6 | `lldap`, `honcho-postgres`, `immich-postgres`, `immich-ml`, `immich-valkey` |
+| **Gateway API + Tailscale L4** — target end-state | 5 | `bazarr`, `copyparty`, `llama-cpp`, `synapse`, `syncthing` |
+| **Legacy Tailscale Ingress** at `ingressClassName: tailscale` | 24 | `authelia`, `forgejo`, `gitea-mirror`, `hermes-agent`, `honcho`, `immich`, `jellyfin`, `metatube`, `prowlarr`, `qbittorrent`, `seerr`, `vaultwarden`, `servarr/*` for lidarr, radarr, sonarr, whisparr, and `mautrix/*` for discord, googlechat, linkedin, meta, signal, slack, twitter, whatsapp |
+| **Tailscale L4 Service only** at `loadBalancerClass: tailscale` | 1 | `automata`, and `qbittorrent` also exposes a tracker LB |
+| **No public serving** — internal, DB, cache | 6 | `lldap`, `honcho-postgres`, `immich-postgres`, `immich-ml`, `immich-valkey` |
 
 > Migration is **nishir-only**. `shana` has no `envoy-gateway`, `external-dns`,
 > or Cloudflare issuer — it stays on legacy Tailscale ingress. Each migrated
 > app owns a *per-app* `GatewayClass`/`EnvoyProxy`; there is no shared cluster
 > Gateway.
 
-## Repository layout
+## Repository Layout
 
 The tree separates *what runs an app* from *what the platform provides* from
 *how operators are installed*. Files are YAML; within each tree every resource
-manifest is named `<short-kube-resource-name>.yaml` (e.g. `sts.yaml`,
-`svc.yaml`, `vpa.yaml`, `hr.yaml`, `netpol.yaml`).
+manifest is named `<short-kube-resource-name>.yaml`, for example `sts.yaml`,
+`svc.yaml`, `vpa.yaml`, `hr.yaml`, or `netpol.yaml`.
 
 | Directory       | Role                                                          |
 | --------------- | ------------------------------------------------------------- |
 | `apps/`         | Application workloads. One directory per app.                 |
-| `infrastructure/` | Per-operator platform deployments (mostly Flux `HelmRelease`). |
+| `infrastructure/` | Per-operator platform deployments, mostly Flux `HelmRelease`. |
 | `configs/`      | Global operator-dependent config not tied to one app.        |
 | `modules/`      | Reusable Kustomize/Terraform modules shared across trees.     |
 | `clusters/`     | Entrypoints composing cluster base + components + app overlays. |
-| `bootstraps/`   | Out-of-band controller/operator installation (Flux `HelmChart`). |
+| `bootstraps/`   | Out-of-band controller/operator installation through Flux `HelmChart`. |
 
-### Application pattern (`apps/`)
+### `apps/` Application Pattern
 
 Each app follows `base/` + `components/` + `overlays/<cluster>/`:
 
 - `apps/<app>/base/` — common resources: `Deployment`/`StatefulSet`, `Service`,
-  `Ingress` (legacy) or `vpa.yaml`, `pvc.yaml` as needed.
-- `apps/<app>/components/` — optional Kustomize components (e.g. `tls/`).
+  a legacy `Ingress`, `vpa.yaml`, and `pvc.yaml` as needed.
+- `apps/<app>/components/` — optional Kustomize components such as `tls/`.
 - `apps/<app>/overlays/<cluster>/` — cluster-specific patches, the Gateway-API
   serving resources, and a PVC bound to a Longhorn PV.
 
 Every app base carries a `vpa.yaml` — the VPA controller must be present.
 
-### Infrastructure pattern (`infrastructure/`)
+### `infrastructure/` Infrastructure Pattern
 
 One directory per operator. `base/` holds `helmrepo.yaml`, the `*hr.yaml`
-(`HelmRelease`), `ns.yaml`, and `vpa.yaml`; `components/monitoring/` adds scrape
+`HelmRelease`, `ns.yaml`, and `vpa.yaml`. `components/monitoring/` adds scrape
 config. Serving-relevant operators:
 
 | Operator | Chart / version | Namespace | Role |
 | -------- | --------------- | --------- | ---- |
-| `envoy-gateway` | `gateway-helm` `v1.9.0` | `envoy-gateway-system` | Envoy Gateway control plane; wires the ai-gateway xDS hook |
-| `envoy-ai-gateway` | ai-gateway `1.1.0` | `envoy-ai-gateway-system` | Inference extension (ext-proc filter bundle) |
+| `envoy-gateway` | `gateway-helm` `v1.9.0` | `envoy-gateway-system` | Envoy Gateway control plane, and it wires the ai-gateway xDS hook |
+| `envoy-ai-gateway` | ai-gateway `1.1.0` | `envoy-ai-gateway-system` | Inference extension as an ext-proc filter bundle |
 | `cert-manager` | cert-manager | `cert-manager` | Issuers + certificates |
 | `external-dns` | `external-dns` `1.21.1` | `external-dns-system` | Cloudflare DNS records |
 | `trust-manager` | trust-manager | `trust-manager` | CA `Bundle` distribution |
 
-### Global config (`configs/`)
+### `configs/` Global Config
 
 `configs/<area>/base/` holds shared resources — storage classes, issuers,
 Gatekeeper mutations. Cluster overlays patch them. Key serving config:
 
 - `configs/cert-manager/overlays/nishir/clusterissuer.yaml` — three
-  `ClusterIssuer`s: `nishir-selfsigned` (bootstrap root), `nishir` (internal CA
-  from `nishir-ca`), and `studio-shikanime` (**Let's Encrypt ACME, DNS-01 via
-  Cloudflare**, `cloudflare-api-token` secret).
+  `ClusterIssuer`s: `nishir-selfsigned` as the bootstrap root, `nishir` as the internal CA
+  from `nishir-ca`, and `studio-shikanime` with **Let's Encrypt ACME, DNS-01 via
+  Cloudflare** and the `cloudflare-api-token` secret.
 - `configs/cert-manager/overlays/{nishir,shana}/bundle.yaml` — trust-manager
   `Bundle`s consumed by Gatekeeper mutations and Gateway `BackendTLSPolicy`.
 
@@ -208,29 +205,29 @@ flowchart TD
   B3 --> C1
 ```
 
-**Cross-tree dependency order** (Flux `Kustomization.dependsOn`,
-`clusters/nishir/components/external-dns/ks.yaml`):
+The order below comes from Flux `Kustomization.dependsOn` in
+`clusters/nishir/components/external-dns/ks.yaml`:
 
 1. `infrastructure-envoy-gateway` and `infrastructure-envoy-ai-gateway` must be
-   `Ready` (the Gateway API CRDs + xDS hook exist).
-2. `config-cert-manager` must be `Ready` (the `studio-shikanime` issuer and
-   trust `Bundle` exist).
-3. Only then `infrastructure-external-dns` reconciles (it needs the Gateway API
-   - cert-manager to publish records).
+   `Ready`. That state brings the Gateway API CRDs and the xDS hook.
+2. `config-cert-manager` must be `Ready`. That state brings the `studio-shikanime` issuer and
+   the trust `Bundle`.
+3. Only then `infrastructure-external-dns` reconciles. It needs the Gateway API
+   and cert-manager to publish records.
 
 **Cross-organization dependencies:**
 
-- **Cloudflare** — DNS zone (`shikanime.studio`, `i.shikanime.studio`) and
-  ACME DNS-01 solver (`cloudflare-api-token` SOPS secret). No Cloudflare, no
+- **Cloudflare** — the DNS zone over `shikanime.studio` and `i.shikanime.studio`, and the
+  ACME DNS-01 solver with the `cloudflare-api-token` SOPS secret. No Cloudflare, no
   public cert, no external-dns records.
 - **Tailscale** — the `tailscale` operator and `tag:*` ACLs own the L4
   transport; the Envoy `EnvoyProxy` `LoadBalancer` is a Tailscale device.
-- **GitHub** — `shikanime-labs/manifests` (this repo) is the source of truth;
-  `Landing protections` ruleset gates `main`. `shikanime-labs/machines` carries
-  the NixOS fleet that runs the clusters; node hostnames and tailnet FQDNs are
+- **GitHub** — `shikanime-labs/manifests`, this repo, is the source of truth.
+  The `Landing protections` ruleset gates `main`. `shikanime-labs/machines` carries
+  the NixOS fleet that runs the clusters. Node hostnames and tailnet FQDNs are
   the join surface.
-- **Shikanime Studio (Google Cloud)** — `architecture.excalidraw` shows
-  backups land in a Studio GCS bucket; backup jobs are Longhorn recurring jobs
+- **Shikanime Studio on Google Cloud** — `architecture.excalidraw` shows
+  backups land in a Studio GCS bucket. Backup jobs are Longhorn recurring jobs
   / runbook procedures, not part of the serving graph.
 
 ## Clusters
@@ -242,48 +239,48 @@ Two clusters, both on the `tailnet` overlay:
 | `nishir` | Gateway API + Tailscale L4 + Cloudflare | autoscaler, cert-manager, cluster-api, descheduler, envoy-gateway, envoy-ai-gateway, external-dns, gatekeeper, kubevirt, longhorn, lws, node-feature-discovery, tailscale, trust-manager, victoria-logs, victoria-metrics |
 | `shana` | Legacy Tailscale Ingress only | autoscaler, cert-manager, cluster-api, gatekeeper, tailscale, trust-manager, victoria-logs, victoria-metrics |
 
-`nishir` carries the heavier capability set (AI gateway, kubevirt, longhorn,
-external-dns). `shana` is the lighter node and has not begun the migration.
+`nishir` carries the heavier capability set: AI gateway, kubevirt, longhorn,
+and external-dns. `shana` is the lighter node and has not begun the migration.
 
-## Cross-cutting platform services
+## Cross-Cutting Platform Services
 
-- **TLS / trust:** cert-manager (`studio-shikanime` Cloudflare DNS-01 for
-  public, `nishir` CA for internal) plus a trust-manager `Bundle` distributing
+- **TLS / trust:** cert-manager with `studio-shikanime` Cloudflare DNS-01 for
+  public and the `nishir` CA for internal, plus a trust-manager `Bundle` distributing
   the CA across workloads and Gateway `BackendTLSPolicy`.
-- **Serving:** Envoy Gateway is primary (Gateway API); Tailscale is the L4
-  transport behind it; legacy apps still use Tailscale Ingress.
+- **Serving:** Envoy Gateway with Gateway API is primary. Tailscale is the L4
+  transport behind it. Legacy apps still use Tailscale Ingress.
 - **Storage:** Longhorn provides the storage class, settings, and recurring
-  jobs; app PVCs bind to Longhorn volumes (`longhorn-standard`,
-  `longhorn-capacity` cold tier).
+  jobs. App PVCs bind to Longhorn volumes: `longhorn-standard` and the
+  `longhorn-capacity` cold tier.
 - **Observability:** VictoriaMetrics + VictoriaLogs + Grafana, exposed over
   Tailscale.
 - **Inference:** `apps/llama-cpp/*` router workloads behind an Envoy AI Gateway
   `AIGatewayRoute`, exposed over Tailscale BYOD L4 to preserve mTLS client
   certs end-to-end.
 
-## Secrets and trust model
+## Secrets and Trust Model
 
 The repo is open-source: SOPS encrypts **only selected fields**, never whole
-files. Per-app `encrypted_regex` rules (in `flake.nix`) match the keys that
-become ciphertext; the rest stays plaintext. Encrypted files use the `*.enc.*`
-pattern (e.g. `.enc.env`, `config.enc.yaml`) and live in a subfolder named
+files. Per-app `encrypted_regex` rules in `flake.nix` match the keys that
+become ciphertext, and the rest stays plaintext. Encrypted files use the `*.enc.*`
+pattern, for example `.enc.env` and `config.enc.yaml`, and live in a subfolder named
 after the secret. Flux decrypts them transparently via its SOPS integration at
 reconcile time — no manual filename stripping is committed. Never commit a
 decrypted output; change the encrypted source instead.
 
-## Operational knowledge
+## Operational Knowledge
 
 Failure-mode recovery and on-call procedures live as agent skills under
 [`.agents/skills/`](../.agents/skills/): Longhorn volume recovery, NFS
 recovery, kubevirt VM restart-required Flux health, llama.cpp local-floor
 throughput optimization, and related procedures.
 
-## Change conventions
+## Change Conventions
 
 - Plain-text capitalized commit title, no conventional-commit prefix.
 - Body with optional `Design:` / `Related:` / `Closes #` labels; wrap Markdown
-  at 80 columns and run `nix fmt` (treefmt) before shipping.
-- `main` is protected by the `Landing protections` ruleset (required approving
-  review, code-owner review) — changes land via PR, not direct push.
+  at 80 columns and run `nix fmt` under treefmt before shipping.
+- `main` is protected by the `Landing protections` ruleset with a required approving
+  review and code-owner review — changes land via PR, not direct push.
 
 See `AGENTS.md` for the full convention reference.

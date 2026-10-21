@@ -8,7 +8,7 @@ Technical documentation for [shikanime-labs/manifests](https://github.com/shikan
 
 ### Architecture
 
-- [Architecture](Architecture) — repo layout, cluster overlays, serving model, reconciliation flow, and the full architecture document (canonical).
+- [Architecture](Architecture) — repo layout, cluster overlays, serving model, reconciliation flow, and the canonical full architecture document.
 
 ### Operations
 
