@@ -22,8 +22,6 @@ Full convention reference: [AGENTS.md](https://github.com/shikanime-labs/manifes
   never direct push.
 - Squash-merge after checks pass: `gh pr merge N --squash --admin`; reset
   local `main` to `origin/main` afterwards.
-- Comment commands on PRs run through `.github/workflows/commands.yaml`: `.backport`,
-  `.close`, `.rebase`, and `.run`, executed by the operator GitHub App.
 - Stack workflow: `gh stack init` / `add` / `submit` / `rebase` / `merge` for
   stacked PRs. Never `gh pr merge` a stacked PR and never force-push stack
   branches.
