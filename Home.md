@@ -8,7 +8,7 @@ Technical documentation for [shikanime-labs/manifests](https://github.com/shikan
 
 ### Architecture
 
-- [Architecture](Architecture) — repo layout, cluster overlays, serving model, and the reconciliation flow. Links the in-repo `docs/architecture.md` as canonical.
+- [Architecture](Architecture) — repo layout, cluster overlays, serving model, reconciliation flow, and the full architecture document (canonical).
 
 ### Operations
 
@@ -21,5 +21,4 @@ Technical documentation for [shikanime-labs/manifests](https://github.com/shikan
 ## Related sources
 
 - In-repo conventions: [AGENTS.md](https://github.com/shikanime-labs/manifests/blob/main/AGENTS.md)
-- Architecture canonical doc: [docs/architecture.md](https://github.com/shikanime-labs/manifests/blob/main/docs/architecture.md)
 - Fleet recovery skills: [.agents/skills/](https://github.com/shikanime-labs/manifests/tree/main/.agents/skills)

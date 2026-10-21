@@ -10,4 +10,3 @@
 **Repo**
 
 - [AGENTS.md](https://github.com/shikanime-labs/manifests/blob/main/AGENTS.md)
-- [docs/architecture.md](https://github.com/shikanime-labs/manifests/blob/main/docs/architecture.md)
