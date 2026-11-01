@@ -15,14 +15,17 @@ Kubernetes clusters. Flux reconciles the manifests into live state; Kustomize
 composes per-cluster variants from shared bases. Nothing in a cluster is
 hand-edited — every change flows through a PR here.
 
-## Serving Model Migration
+## Serving Model
 
-The org is moving its primary ingress from **Tailscale Ingress** at
-`ingressClassName: tailscale` to **Gateway API** served by Envoy Gateway + EnvoyProxy,
-with Tailscale demoted to an L4 `LoadBalancerClass` on the Envoy data plane, and
+The org's primary ingress is **Gateway API** served by Envoy Gateway + EnvoyProxy,
+with Tailscale as an L4 `LoadBalancerClass` on the Envoy data plane, and
 public certificates issued via Cloudflare DNS-01 by cert-manager, published by
-external-dns. The diagram below shows the *target* shape and the apps already
-there.
+external-dns. The legacy **Tailscale Ingress** (`ingressClassName: tailscale`) is
+**fully retired in `apps/`**: no app manifest carries an Ingress anymore. The only
+`ingressClassName: tailscale` resources left in the repo are funnel Ingresses under
+`infrastructure/envoy-gateway/overlays/nishir-tailnet/ingress.yaml` (flux receivers,
+matrix) used as funnel entry points. The diagram below shows the shape every app
+now uses.
 
 ```mermaid
 flowchart LR
@@ -79,19 +82,19 @@ Verified example: `apps/syncthing/overlays/nishir-tailnet/` with
 `gatewayclass.yaml`, `gateway.yaml`, `envoyproxy.yaml`, and
 `patch-httproute.yaml`, and the cert from `studio-shikanime`.
 
-### Current Migration State
+### Current Serving Census
 
 The `apps/` census below is authoritative. It counts resource files, not annotations:
 
 | State | Count | Apps |
 | ----- | ----- | ---- |
-| **Gateway API + Tailscale L4** — target end-state | 5 | `bazarr`, `copyparty`, `llama-cpp`, `synapse`, `syncthing` |
-| **Legacy Tailscale Ingress** at `ingressClassName: tailscale` | 24 | `authelia`, `forgejo`, `gitea-mirror`, `hermes-agent`, `honcho`, `immich`, `jellyfin`, `metatube`, `prowlarr`, `qbittorrent`, `seerr`, `vaultwarden`, `servarr/*` for lidarr, radarr, sonarr, whisparr, and `mautrix/*` for discord, googlechat, linkedin, meta, signal, slack, twitter, whatsapp |
-| **Tailscale L4 Service only** at `loadBalancerClass: tailscale` | 1 | `automata`, and `qbittorrent` also exposes a tracker LB |
-| **No public serving** — internal, DB, cache | 6 | `lldap`, `honcho-postgres`, `immich-postgres`, `immich-ml`, `immich-valkey` |
+| **Gateway API + Tailscale L4** — per-app `GatewayClass`/`Gateway`/`EnvoyProxy` | 23 | `authelia`, `automata`, `bazarr`, `blocky`, `copyparty`, `forgejo`, `gitea-mirror`, `honcho`, `immich`, `inference`, `jellyfin`, `llama-cpp`, `lldap`, `maintainerr`, `metatube`, `prowlarr`, `qbittorrent`, `seerr`, `synapse`, `syncthing`, `vaultwarden`, plus the `servarr/*` and `mautrix/*` families which each own one Gateway per sub-app |
+| **Served through the `inference` Gateway** — no own Gateway | 1 | `halogen-flash` (an `AIServiceBackend`/`Backend` behind the `inference` `AIGatewayRoute`) |
+| **No public serving** — internal, DB, cache, batch | 11 | `authelia-postgres`, `authelia-valkey`, `blackbox`, `blocky-valkey`, `grafana-image-renderer`, `honcho-deriver`, `honcho-postgres`, `immich-ml`, `immich-postgres`, `immich-valkey`, `qbittorrent-cleanup` |
 
-> Migration is **nishir-only**. `shana` has no `envoy-gateway`, `external-dns`,
-> or Cloudflare issuer — it stays on legacy Tailscale ingress. Each migrated
+> Migration is **nishir-only**. `shana` has no `external-dns` or Cloudflare
+> issuer — its `clusterissuer.yaml` is self-signed/internal — and it carries no
+> app overlays, so nothing user-facing is served there. Each migrated
 > app owns a *per-app* `GatewayClass`/`EnvoyProxy`; there is no shared cluster
 > Gateway.
 
@@ -116,7 +119,8 @@ manifest is named `<short-kube-resource-name>.yaml`, for example `sts.yaml`,
 Each app follows `base/` + `components/` + `overlays/<cluster>/`:
 
 - `apps/<app>/base/` — common resources: `Deployment`/`StatefulSet`, `Service`,
-  a legacy `Ingress`, `vpa.yaml`, and `pvc.yaml` as needed.
+  `vpa.yaml`, and `pvc.yaml` as needed. Legacy `Ingress` manifests were removed
+  with the Gateway API migration; serving resources live in the overlays.
 - `apps/<app>/components/` — optional Kustomize components such as `tls/`.
 - `apps/<app>/overlays/<cluster>/` — cluster-specific patches, the Gateway-API
   serving resources, and a PVC bound to a Longhorn PV.
@@ -236,27 +240,37 @@ Two clusters, both on the `tailnet` overlay:
 
 | Cluster | Serving capability | Distinct components |
 | ------- | ------------------ | ------------------- |
-| `nishir` | Gateway API + Tailscale L4 + Cloudflare | autoscaler, cert-manager, cluster-api, descheduler, envoy-gateway, envoy-ai-gateway, external-dns, gatekeeper, kubevirt, longhorn, lws, node-feature-discovery, tailscale, trust-manager, victoria-logs, victoria-metrics |
-| `shana` | Legacy Tailscale Ingress only | autoscaler, cert-manager, cluster-api, gatekeeper, tailscale, trust-manager, victoria-logs, victoria-metrics |
+| `nishir` | Gateway API + Tailscale L4 + Cloudflare | autoscaler, cdi, cert-manager, cluster-api, cnpg, descheduler, envoy-gateway, envoy-ai-gateway, external-dns, flux-operator, gatekeeper, grafana-operator, kubevirt, longhorn, local-path-provisioner, node-feature-discovery, tailscale, trust-manager, victoria-logs, victoria-metrics |
+| `shana` | envoy-gateway present, no app overlays, no external-dns | autoscaler, cert-manager, cluster-api, gatekeeper, grafana-operator, local-path-provisioner, tailscale, trust-manager, victoria-logs, victoria-metrics |
 
 `nishir` carries the heavier capability set: AI gateway, kubevirt, longhorn,
-and external-dns. `shana` is the lighter node and has not begun the migration.
+and external-dns. `shana` is the lighter node: it runs the platform operators
+but serves no user-facing apps.
 
 ## Cross-Cutting Platform Services
 
 - **TLS / trust:** cert-manager with `studio-shikanime` Cloudflare DNS-01 for
   public and the `nishir` CA for internal, plus a trust-manager `Bundle` distributing
   the CA across workloads and Gateway `BackendTLSPolicy`.
-- **Serving:** Envoy Gateway with Gateway API is primary. Tailscale is the L4
-  transport behind it. Legacy apps still use Tailscale Ingress.
+- **Serving:** Envoy Gateway with Gateway API is primary for every public app.
+  Tailscale is the L4 transport behind it. The legacy Tailscale Ingress is gone
+  from `apps/`; only funnel Ingresses remain under `infrastructure/envoy-gateway`.
 - **Storage:** Longhorn provides the storage class, settings, and recurring
   jobs. App PVCs bind to Longhorn volumes: `longhorn-standard` and the
   `longhorn-capacity` cold tier.
+- **Scheduling priority:** two PriorityClasses in `clusters/nishir/base/priorityclass.yaml`:
+  `shikanime-critical` (value 1e9) protects authelia SSO and blocky DNS against
+  node pressure; `inference-critical` (value 1e8) protects halogen-flash so the
+  Flash pod can preempt sibling inference workloads to reclaim its node.
 - **Observability:** VictoriaMetrics + VictoriaLogs + Grafana, exposed over
-  Tailscale.
-- **Inference:** `apps/llama-cpp/*` router workloads behind an Envoy AI Gateway
-  `AIGatewayRoute`, exposed over Tailscale BYOD L4 to preserve mTLS client
-  certs end-to-end.
+  Tailscale. Grafana runs three replicas on ephemeral storage; vmagent, vmalert
+  and kube-state-metrics run two replicas each.
+- **Inference:** the `apps/inference/` Gateway carries the Envoy AI Gateway
+  `AIGatewayRoute`: `qwen/qwen3.8-flash` fails over halogen-flash (priority 0,
+  Strix Halo node) → nous (1) → openrouter (2), with the route failing over when
+  halogen's queue stalls. `apps/llama-cpp/*` runs the embedding pool
+  (`qwen/qwen3-embedding-8b`) as a two-replica router, one pod per Strix Halo
+  node. Exposed over Tailscale BYOD L4 to preserve mTLS client certs end-to-end.
 
 ## Secrets and Trust Model
 
