@@ -256,8 +256,10 @@ but serves no user-facing apps.
   Tailscale is the L4 transport behind it. The legacy Tailscale Ingress is gone
   from `apps/`; only funnel Ingresses remain under `infrastructure/envoy-gateway`.
 - **Storage:** Longhorn provides the storage class, settings, and recurring
-  jobs. App PVCs bind to Longhorn volumes: `longhorn-standard` and the
-  `longhorn-capacity` cold tier.
+  jobs: hourly snapshots (retain 24, self-cleaning past retain), daily and
+  weekly backups, and a daily `snapshot-cleanup` at 05:00 that purges
+  removable and system snapshots from the chain. App PVCs bind to Longhorn
+  volumes: `longhorn-standard` and the `longhorn-capacity` cold tier.
 - **Scheduling priority:** two PriorityClasses in `clusters/nishir/base/priorityclass.yaml`:
   `shikanime-critical` (value 1e9) protects authelia SSO and blocky DNS against
   node pressure; `inference-critical` (value 1e8) protects halogen-flash so the
