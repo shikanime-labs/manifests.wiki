@@ -13,6 +13,7 @@ Technical documentation for [shikanime-labs/manifests](https://github.com/shikan
 ### Operations
 
 - [Operations](Operations) — drift audit, stuck-Kustomization recovery, and rollout recovery runbooks.
+- [Resource Sizing](Resource-Sizing) — the fleet sizing rule: request = VPA target, no limits, efficiency and drift bands.
 
 ### Process
 
