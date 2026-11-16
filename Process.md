@@ -22,9 +22,9 @@ Full convention reference: [AGENTS.md](https://github.com/shikanime-labs/manifes
   never direct push.
 - Squash-merge after checks pass: `gh pr merge N --squash --admin`; reset
   local `main` to `origin/main` afterwards.
-- Stack workflow: `gh stack init` / `add` / `submit` / `rebase` / `merge` for
-  stacked PRs. Never `gh pr merge` a stacked PR and never force-push stack
-  branches.
+- Stacked PRs: each PR is based on `main` and landed individually with
+  `gh pr merge N --squash --admin` in dependency order (base first). Never
+  force-push.
 
 ## Commit Envelope
 
