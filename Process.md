@@ -25,6 +25,9 @@ Full convention reference: [AGENTS.md](https://github.com/shikanime-labs/manifes
 - Stacked PRs: each PR is based on `main` and landed individually with
   `gh pr merge N --squash --admin` in dependency order (base first). Never
   force-push.
+- Bot-authored PRs: the reviewer takes the lead. The bot author never acts on
+  review comments, so apply the verdict at review time — merge clean PRs, fix
+  or close broken ones — instead of commenting and waiting.
 
 ## Commit Envelope
 

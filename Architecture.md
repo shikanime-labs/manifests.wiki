@@ -255,11 +255,23 @@ but serves no user-facing apps.
 - **Serving:** Envoy Gateway with Gateway API is primary for every public app.
   Tailscale is the L4 transport behind it. The legacy Tailscale Ingress is gone
   from `apps/`; only funnel Ingresses remain under `infrastructure/envoy-gateway`.
-- **Storage:** Longhorn provides the storage class, settings, and recurring
-  jobs: hourly snapshots (retain 24, self-cleaning past retain), daily and
-  weekly backups, and a daily `snapshot-cleanup` at 05:00 that purges
-  removable and system snapshots from the chain. App PVCs bind to Longhorn
-  volumes: `longhorn-standard` and the `longhorn-capacity` cold tier.
+- **Storage:** Longhorn provides the storage classes, settings, and recurring
+  jobs. Snapshot and backup cadences are bound to storage classes through
+  provision-time group labels instead of a per-volume roster: the four policy
+  classes `longhorn-standard` (SSD, x2 replicas), `longhorn-transient` (burst
+  ingest, x2), `longhorn-capacity` (cold bulk tier, x1) and `longhorn-ephemeral`
+  (reclaimPolicy Delete, re-fetchable churn) each select the `default` group plus
+  their own class group via `recurringJobSelector`; `longhorn-scratch` carries no
+  recurring jobs. `hourly-snapshot` (retain 24) covers `standard` only;
+  `every-6-hour-snapshot` (retain 4) covers `ephemeral`, `transient` and
+  `capacity` — a day of recovery points at a quarter of hourly's layer count.
+  Backups: `daily-backup` (retain 7) and `weekly-backup` (retain 4) on
+  `standard` + `capacity`, `transient-backup` (retain 1) on `transient`. Housekeeping
+  on `default`: daily `snapshot-cleanup` at 05:00 purging removable and system
+  snapshots, plus a weekly filesystem-trim. Canonical definitions:
+  [`configs/longhorn/base/recurringjob.yaml`](https://github.com/shikanime-labs/manifests/blob/main/configs/longhorn/base/recurringjob.yaml)
+  and
+  [`configs/longhorn/base/storageclass.yaml`](https://github.com/shikanime-labs/manifests/blob/main/configs/longhorn/base/storageclass.yaml).
 - **Scheduling priority:** two PriorityClasses in `clusters/nishir/base/priorityclass.yaml`:
   `shikanime-critical` (value 1e9) protects authelia SSO and blocky DNS against
   node pressure; `inference-critical` (value 1e8) protects halogen-flash so the
