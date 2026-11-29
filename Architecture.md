@@ -282,12 +282,14 @@ but serves no user-facing apps.
 - **Inference:** the `apps/inference/` Gateway carries the Envoy AI Gateway
   `AIGatewayRoute`: `qwen/qwen3.8-flash` fails over halogen-flash (priority 0,
   Strix Halo node) → nous (1) → openrouter (2), with the route failing over when
-  halogen's queue stalls. Exact rules map the curated model IDs to native
-  provider names via `modelNameOverride`, with nous and openrouter fallbacks;
-  everything else falls through to nous then openrouter. `apps/llama-cpp/*`
-  runs the embedding pool (`qwen/qwen3-embedding-8b`) as a two-replica router,
-  one pod per Strix Halo node. Exposed over Tailscale BYOD L4 to preserve mTLS
-  client certs end-to-end.
+  halogen's queue stalls. Exact rules map each curated model ID — the qwen,
+  deepseek, z-ai (glm) and mistral families — to native provider names via
+  `modelNameOverride`, each with nous and openrouter fallbacks; everything else
+  falls through to nous then openrouter. `apps/llama-cpp/*` runs the embedding
+  pool (`qwen/qwen3-embedding-4b`, Q6_K quant) as a single-replica llama.cpp
+  server, node-affinity-pinned to an AMD-GPU inference node with a 10G-network
+  preference. Exposed over Tailscale BYOD L4 to preserve mTLS client certs
+  end-to-end.
 
 ## Secrets and Trust Model
 
