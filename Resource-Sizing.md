@@ -50,8 +50,10 @@ Worked examples from the 2026-11 audit:
 - `vmstorage` broke it at 500Mi request against 3.5Gi use (698%) — raised to
   the 4Gi target.
 - `grafana` broke it at 512Mi against 916Mi (179%) — raised to 512Mi per pod.
-- Deliberate floors stay written down: halogen-flash 96Gi (weights live in
-  GTT, no cgroup sees them), llama-cpp 6Gi, qbittorrent 7Gi (page cache),
+- Deliberate floors stay written down: halogen-flash 96Gi (weights mlocked
+  via `HALOGEN_WEIGHTS_LOCK=1` since 2026-11-30, manifests#3551; paired with
+  `vm.compact_unevictable_allowed=0` on the Halo hosts, machines#1811),
+  llama-cpp 6Gi, qbittorrent 7Gi (page cache),
   immich-ml 3.2Gi (scan spikes), copyparty 4Gi, forgejo 16Gi (cap).
 
 ## Replica policy
