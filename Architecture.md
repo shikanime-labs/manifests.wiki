@@ -136,7 +136,7 @@ config. Serving-relevant operators:
 | Operator | Chart / version | Namespace | Role |
 | -------- | --------------- | --------- | ---- |
 | `envoy-gateway` | `gateway-helm` `v1.9.0` | `envoy-gateway-system` | Envoy Gateway control plane, and it wires the ai-gateway xDS hook |
-| `envoy-ai-gateway` | ai-gateway `1.1.0` | `envoy-ai-gateway-system` | Inference extension as an ext-proc filter bundle |
+| `envoy-ai-gateway` | ai-gateway `1.3.0` | `envoy-ai-gateway-system` | Inference extension as an ext-proc filter bundle |
 | `cert-manager` | cert-manager | `cert-manager` | Issuers + certificates |
 | `external-dns` | `external-dns` `1.21.1` | `external-dns-system` | Cloudflare DNS records |
 | `trust-manager` | trust-manager | `trust-manager` | CA `Bundle` distribution |
@@ -280,12 +280,18 @@ but serves no user-facing apps.
   Tailscale. Grafana runs three replicas on ephemeral storage; vmagent, vmalert
   and kube-state-metrics run two replicas each.
 - **Inference:** the `apps/inference/` Gateway carries the Envoy AI Gateway
-  `AIGatewayRoute`: `qwen/qwen3.8-flash` fails over halogen-flash (priority 0,
-  Strix Halo node) → nous (1) → openrouter (2), with the route failing over when
-  halogen's queue stalls. Exact rules map each curated model ID — the qwen,
-  deepseek, z-ai (glm) and mistral families — to native provider names via
-  `modelNameOverride`, each with nous and openrouter fallbacks; everything else
-  falls through to nous then openrouter. `apps/llama-cpp/*` runs the embedding
+  `AIGatewayRoute`s in `apps/inference/base/aigatewayroute.yaml`: one catch-all
+  `default` route (`qwen/qwen3.8-flash` fails over halogen-flash priority 0,
+  Strix Halo node → nous 1 → openrouter 2, failing over when halogen's queue
+  stalls) plus a `mistral` route, and per-provider routes `qwen`, `z-ai`,
+  `google`, `openai` and `deepseek` — the chart's 15-rule cap forced the split
+  into per-provider objects. Exact rules map each curated model ID — the qwen,
+  z-ai (glm), google (gemini), openai (gpt), deepseek and mistral families — to
+  native provider names via `modelNameOverride`, each with its own provider
+  backend (`halogen-flash`, `llama-cpp`, `hetzner`, `z-ai-openai`, `google`,
+  `openai`, `deepseek`, `mistral`) at priority 0 and nous + openrouter
+  fallbacks; everything else falls through to nous then openrouter.
+  `apps/llama-cpp/*` runs the embedding
   pool (`qwen/qwen3-embedding-4b`, Q6_K quant) as a single-replica llama.cpp
   server, node-affinity-pinned to an AMD-GPU inference node with a 10G-network
   preference. Exposed over Tailscale BYOD L4 to preserve mTLS client certs
