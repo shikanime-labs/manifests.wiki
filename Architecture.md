@@ -130,7 +130,9 @@ Every app base carries a `vpa.yaml` — the VPA controller must be present.
 ### `infrastructure/` Infrastructure Pattern
 
 One directory per operator. `base/` holds `helmrepo.yaml`, the `*hr.yaml`
-`HelmRelease`, `ns.yaml`, and `vpa.yaml`. `components/monitoring/` adds scrape
+`HelmRelease`, `ns.yaml`, and, where the deployment benefits from it, a
+`vpa.yaml` (dropped on the vmagent Deployment in #3581 — the VPA controller
+must be present only where a `vpa.yaml` exists). `components/monitoring/` adds scrape
 config. Serving-relevant operators:
 
 | Operator | Chart / version | Namespace | Role |
