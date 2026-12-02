@@ -269,8 +269,10 @@ but serves no user-facing apps.
   `capacity` — a day of recovery points at a quarter of hourly's layer count.
   Backups: `daily-backup` (retain 7) and `weekly-backup` (retain 4) on
   `standard` + `capacity`, `transient-backup` (retain 1) on `transient`. Housekeeping
-  on `default`: daily `snapshot-cleanup` at 05:00 purging removable and system
-  snapshots, plus a weekly filesystem-trim. Canonical definitions:
+  on `default` plus the backup-carrying `capacity`, `standard` and `transient`
+  groups: daily `snapshot-cleanup` at 05:00 purging removable and system snapshots
+  so backup-source layers stay inside the retention window (`ephemeral` is
+  snapshot-only and intentionally uncovered), plus a weekly filesystem-trim. Canonical definitions:
   [`configs/longhorn/base/recurringjob.yaml`](https://github.com/shikanime-labs/manifests/blob/main/configs/longhorn/base/recurringjob.yaml)
   and
   [`configs/longhorn/base/storageclass.yaml`](https://github.com/shikanime-labs/manifests/blob/main/configs/longhorn/base/storageclass.yaml).
