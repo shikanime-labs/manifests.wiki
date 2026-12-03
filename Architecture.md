@@ -281,8 +281,9 @@ but serves no user-facing apps.
   node pressure; `inference-critical` (value 1e8) protects halogen-flash so the
   Flash pod can preempt sibling inference workloads to reclaim its node.
 - **Observability:** VictoriaMetrics + VictoriaLogs + Grafana, exposed over
-  Tailscale. Grafana runs three replicas on ephemeral storage; vmagent, vmalert
-  and kube-state-metrics run two replicas each.
+  Tailscale. Grafana runs a single replica on ephemeral storage (its SQLite
+  backend cannot back more than one replica until a Postgres backend lands);
+  vmagent, vmalert and kube-state-metrics run two replicas each.
 - **Inference:** the `apps/inference/` Gateway carries the Envoy AI Gateway
   `AIGatewayRoute`s in `apps/inference/base/aigatewayroute.yaml`: one catch-all
   `default` route (`qwen/qwen3.8-flash` fails over halogen-flash priority 0,
