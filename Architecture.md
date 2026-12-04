@@ -125,14 +125,17 @@ Each app follows `base/` + `components/` + `overlays/<cluster>/`:
 - `apps/<app>/overlays/<cluster>/` — cluster-specific patches, the Gateway-API
   serving resources, and a PVC bound to a Longhorn PV.
 
-Every app base carries a `vpa.yaml` — the VPA controller must be present.
+Most app bases carry a `vpa.yaml`; `automata`, `blocky`, `inference`,
+`qbittorrent-cleanup`, and `shana` run without one — the VPA controller must be
+present wherever a `vpa.yaml` exists.
 
 ### `infrastructure/` Infrastructure Pattern
 
 One directory per operator. `base/` holds `helmrepo.yaml`, the `*hr.yaml`
 `HelmRelease`, `ns.yaml`, and, where the deployment benefits from it, a
 `vpa.yaml` (dropped on the vmagent Deployment in #3581 — the VPA controller
-must be present only where a `vpa.yaml` exists). `components/monitoring/` adds scrape
+must be present only where a `vpa.yaml` exists; the victoria-metrics VPAs live
+in the nishir overlays since d0c987c). `components/monitoring/` adds scrape
 config. Serving-relevant operators:
 
 | Operator | Chart / version | Namespace | Role |
@@ -154,6 +157,16 @@ Gatekeeper mutations. Cluster overlays patch them. Key serving config:
   Cloudflare** and the `cloudflare-api-token` secret.
 - `configs/cert-manager/overlays/{nishir,shana}/bundle.yaml` — trust-manager
   `Bundle`s consumed by Gatekeeper mutations and Gateway `BackendTLSPolicy`.
+- `configs/envoy-gateway/base/clienttrafficpolicy.yaml` — a `hsts`
+  `ClientTrafficPolicy` in each Gateway namespace (`shikanime`,
+  `monitoring-system`, `flux-system`, `longhorn-system`) adds
+  `Strict-Transport-Security: max-age=31536000` to every Gateway response
+  (#3607).
+- `configs/tailscale/overlays/nishir/rbac.yaml` — the least-privilege slice for
+  the automata gateway: `ClusterRole automata` is cluster-wide read-only (core,
+  apps, batch, autoscaling, networking, Gateway API, Flux CRDs, metrics) and a
+  `kube-system` `Role` adds pod exec/attach/create/delete for debug probes,
+  both bound to the `tailscale:automata` Group (#3621, #3624).
 
 ## GitOps reconciliation flow
 
