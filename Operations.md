@@ -79,3 +79,6 @@ Source: `.agents/skills/workload-migration`.
   destroyed data here. Never skip the read-back.
 - Longhorn volume failures — dirty XFS log, RWX share-manager crash-loop, disk
   fence — have separate triage in `.agents/skills/longhorn-recovery`.
+- Zombie pods and stale CSI mounts left by a CP-worker partition blip —
+  force-delete sequence and RWX share-chain verify order — have separate
+  triage in `.agents/skills/partition-zombie-recovery`.
