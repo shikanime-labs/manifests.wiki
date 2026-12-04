@@ -161,7 +161,9 @@ Gatekeeper mutations. Cluster overlays patch them. Key serving config:
   `ClientTrafficPolicy` in each Gateway namespace (`shikanime`,
   `monitoring-system`, `flux-system`, `longhorn-system`) adds
   `Strict-Transport-Security: max-age=31536000` to every Gateway response
-  (#3607).
+  (#3607). The `inference` Gateway is claimed by a dedicated `inference`
+  `ClientTrafficPolicy` (`apps/inference/overlays/nishir/clienttrafficpolicy.yaml`)
+  which carries the same fleet-standard header (#3660).
 - `configs/tailscale/overlays/nishir/rbac.yaml` — the least-privilege slice for
   the automata gateway: `ClusterRole automata` is cluster-wide read-only (core,
   apps, batch, autoscaling, networking, Gateway API, Flux CRDs, metrics) and a
