@@ -14,6 +14,7 @@ Technical documentation for [shikanime-labs/manifests](https://github.com/shikan
 
 - [Operations](Operations) — drift audit, stuck-Kustomization recovery, and rollout recovery runbooks.
 - [Resource Sizing](Resource-Sizing) — the fleet sizing rule: request = VPA target, no limits, efficiency and drift bands.
+- [Alerting](Alerting) — fleet-specific VMRule catalog: comin deploy state, node-local DNS, restart pressure, node resolver health, and Longhorn orphan/integrity alerts with their triage actions.
 
 ### Process
 

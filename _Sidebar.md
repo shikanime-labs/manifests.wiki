@@ -5,6 +5,7 @@
 - [Home](Home)
 - [Architecture](Architecture)
 - [Operations](Operations)
+- [Alerting](Alerting)
 - [Process](Process)
 
 **Repo**
