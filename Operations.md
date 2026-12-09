@@ -73,6 +73,11 @@ Source: `.agents/skills/workload-migration`.
   <path>`. Pod age proves nothing.
 - VCT size changes never resize a reused claim: expand the PVCs online first,
   then delete the STS and let Flux recreate. Claims re-adopt by name.
+- A volume grown beyond its declared claim is a shrink trap: server-side apply
+  refuses the shrink dry-run and the root `flux-system` reconciliation aborts
+  on it, stalling every spec update it carries. Declare the capacity the volume
+  actually has (manifests#3767). The trap hides per-volume — clearing one
+  exposes the next (`downloads-data` cleared, `downloads-radarr-data` next).
 - Storage-class or access-mode changes are per-claim PV chains: patch the PV
   `persistentVolumeReclaimPolicy` to Retain, read it back, delete the PVC,
   patch `claimRef`, recreate. A dropped Retain flip plus a PVC delete has
