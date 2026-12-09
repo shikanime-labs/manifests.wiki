@@ -77,7 +77,10 @@ Source: `.agents/skills/workload-migration`.
   refuses the shrink dry-run and the root `flux-system` reconciliation aborts
   on it, stalling every spec update it carries. Declare the capacity the volume
   actually has (manifests#3767). The trap hides per-volume — clearing one
-  exposes the next (`downloads-data` cleared, `downloads-radarr-data` next).
+  exposes the next. The download-claim sweep is complete: `downloads-data`,
+  `downloads-radarr-data` and `downloads-sonarr-data` now declare their live
+  capacity (manifests#3769); a full sweep of `pvc.yaml` against live status
+  found no others.
 - Storage-class or access-mode changes are per-claim PV chains: patch the PV
   `persistentVolumeReclaimPolicy` to Retain, read it back, delete the PVC,
   patch `claimRef`, recreate. A dropped Retain flip plus a PVC delete has
