@@ -301,7 +301,7 @@ but serves no user-facing apps.
   vmagent, vmalert and kube-state-metrics run two replicas each.
 - **Inference:** the `apps/inference/` Gateway carries the Envoy AI Gateway
   `AIGatewayRoute`s in `apps/inference/base/aigatewayroute.yaml`: one catch-all
-  `default` route (`qwen/qwen3.8-flash` fails over halogen-flash priority 0,
+  `default` route (`qwen/qwen4-35b-a3b` fails over halogen-flash priority 0,
   Strix Halo node → nous 1 → openrouter 2, failing over when halogen's queue
   stalls) plus a `mistral` route, and per-provider routes `qwen`, `z-ai`,
   `google`, `openai` and `deepseek` — the chart's 15-rule cap forced the split
