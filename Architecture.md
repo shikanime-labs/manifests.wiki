@@ -292,25 +292,30 @@ but serves no user-facing apps.
   and
   [`configs/longhorn/base/storageclass.yaml`](https://github.com/shikanime-labs/manifests/blob/main/configs/longhorn/base/storageclass.yaml).
 - **Scheduling priority:** two PriorityClasses in `clusters/nishir/base/priorityclass.yaml`:
-  `shikanime-critical` (value 1e9) protects authelia SSO and blocky DNS against
-  node pressure; `inference-critical` (value 1e8) protects halogen-flash so the
-  Flash pod can preempt sibling inference workloads to reclaim its node.
+  `inference-critical` (value 1e9) covers inference serving, halogen-flash and
+  llama-cpp embeddings, ranked above general services so a GPU replica can take
+  its node back from them; `shikanime-critical` (value 5e8) covers cluster-critical
+  user-facing services, authelia SSO and blocky DNS, which preempt regular
+  workloads so authentication and DNS resolution survive node pressure.
 - **Observability:** VictoriaMetrics + VictoriaLogs + Grafana, exposed over
   Tailscale. Grafana runs a single replica on ephemeral storage (its SQLite
   backend cannot back more than one replica until a Postgres backend lands);
   vmagent, vmalert and kube-state-metrics run two replicas each.
 - **Inference:** the `apps/inference/` Gateway carries the Envoy AI Gateway
-  `AIGatewayRoute`s in `apps/inference/base/aigatewayroute.yaml`: one catch-all
-  `default` route (`qwen/qwen4-35b-a3b` fails over halogen-flash priority 0,
-  Strix Halo node → nous 1 → openrouter 2, failing over when halogen's queue
-  stalls) plus a `mistral` route, and per-provider routes `qwen`, `z-ai`,
-  `google`, `openai` and `deepseek` — the chart's 15-rule cap forced the split
-  into per-provider objects. Exact rules map each curated model ID — the qwen,
-  z-ai (glm), google (gemini), openai (gpt), deepseek and mistral families — to
-  native provider names via `modelNameOverride`, each with its own provider
-  backend (`halogen-flash`, `llama-cpp`, `hetzner`, `z-ai-openai`, `google`,
-  `openai`, `deepseek`, `mistral`) at priority 0 and nous + openrouter
-  fallbacks; everything else falls through to nous then openrouter.
+  `AIGatewayRoute`s in `apps/inference/base/aigatewayroute.yaml`: nine route
+  objects carrying 23 rules, each rule selected by the `x-ai-eg-model` header.
+  `default` is the `.*` catch-all to nous at priority 0 and openrouter at 1.
+  `qwen`, `z-ai`, `google`, `openai`, `deepseek`, `mistral` and `meta` carry
+  the per-provider models, each mapping to the provider's native name via
+  `modelNameOverride` and its own provider backend at priority 0 —
+  `halogen-flash` for `qwen/qwen4-35b-a3b`, `llama-cpp` for the embeddings
+  model, `hetzner`, `z-ai`, `google`, `openai`, `deepseek`, `mistral`, `meta` —
+  with nous and openrouter as the priority 1 and 2 fallbacks. `shikanime/auto`
+  goes to halogen-flash at priority 0 and to two z-ai models at 1 and 2.
+  Everything unmatched falls through to nous then openrouter. Retries are not in
+  the route file: `apps/halogen-flash/base/backendtrafficpolicy.yaml` carries
+  `numRetries: 2` for the `qwen` and `shikanime` HTTPRoutes, with a second
+  policy in the nishir overlay.
   `apps/llama-cpp/*` runs the embedding
   pool (`qwen/qwen3-embedding-4b`, Q6_K quant) as a single-replica llama.cpp
   server, node-affinity-pinned to an AMD-GPU inference node with a 10G-network
