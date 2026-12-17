@@ -32,8 +32,8 @@ Definitions, used identically in every audit:
   request no longer covers the target; raise it before the next
   node-pressure event.
 - A request above the VPA target is legitimate only when written down as a
-  floor class (GPU, page cache) or a VPA cap (forgejo's 16Gi cap against a
-  59.7Gi uncapped target).
+  floor class (GPU, page cache) or a VPA cap (forgejo's 4Gi cap against a
+  10.93Gi VPA in-place target, manifests#3756).
 
 ## Enforcement
 
@@ -54,7 +54,7 @@ Worked examples from the 2026-11 audit:
   via `HALOGEN_WEIGHTS_LOCK=1` since 2026-11-30, manifests#3551; paired with
   `vm.compact_unevictable_allowed=0` on the Halo hosts, machines#1811),
   llama-cpp 6Gi, qbittorrent 7Gi (page cache),
-  immich-ml 3.2Gi (scan spikes), copyparty 4Gi, forgejo 16Gi (cap).
+  immich-ml 3.2Gi (scan spikes), copyparty 4Gi, forgejo 4Gi (cap, manifests#3756).
 
 ## Replica policy
 
