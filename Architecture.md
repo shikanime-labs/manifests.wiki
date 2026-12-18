@@ -165,10 +165,12 @@ Gatekeeper mutations. Cluster overlays patch them. Key serving config:
   `ClientTrafficPolicy` (`apps/inference/overlays/nishir/clienttrafficpolicy.yaml`)
   which carries the same fleet-standard header (#3660).
 - `configs/tailscale/overlays/nishir/rbac.yaml` — the least-privilege slice for
-  the automata gateway: `ClusterRole automata` is cluster-wide read-only (core,
-  apps, batch, autoscaling, networking, Gateway API, Flux CRDs, metrics) and a
+  the automata gateway: `ClusterRole automata` is cluster-wide read-only (core
+  incl. persistentvolumes, apps, batch, autoscaling, networking, Gateway API,
+  Flux CRDs, metrics, kubevirt.io, longhorn.io, cluster.x-k8s.io) and a
   `kube-system` `Role` adds pod exec/attach/create/delete for debug probes,
-  both bound to the `tailscale:automata` Group (#3621, #3624).
+  both bound to the `tailscale:automata` Group (#3621, #3624; read scope
+  widened by #3944).
 
 ## GitOps reconciliation flow
 
