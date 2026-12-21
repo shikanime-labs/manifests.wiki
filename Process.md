@@ -17,9 +17,6 @@ Full convention reference: [AGENTS.md](https://github.com/shikanime-labs/manifes
   It runs the Nix workflow with `nix flake check`, package builds, and Cachix push,
   plus the Skaffold workflow to build and render every profile and upload the manifest
   artifact.
-- `Check enc plaintext` (`.github/workflows/secrets.yaml`) fails any change that
-  leaves a plaintext secret-shaped value inside a `*.enc.yaml` file. The check is
-  `scripts/check-enc-plaintext.sh`, self-tested with a fixture on every run.
 - `main` is protected by the Landing protections ruleset: required approving
   review and code-owner review in `.github/CODEOWNERS`. Changes land via PR,
   never direct push.
